@@ -8,9 +8,6 @@ const nextConfig: NextConfig = {
   // Optimisations de performance
   experimental: {
     optimizePackageImports: ['lucide-react', '@radix-ui/react-icons'],
-    serverActions: {
-      bodySizeLimit: '10mb',
-    },
   },
   images: {
     formats: ['image/webp', 'image/avif'],
