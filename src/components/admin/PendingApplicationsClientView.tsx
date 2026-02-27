@@ -169,7 +169,7 @@ export function PendingApplicationsClientView({ initialSubmissions }: PendingApp
                     setPreviewFile(null);
                 }
             }}>
-                <DialogContent className="max-w-4xl max-h-[90vh] p-0 overflow-hidden bg-white border-2 border-primary/20 shadow-2xl">
+                <DialogContent className="max-w-4xl max-h-[90vh] p-0 overflow-hidden bg-white border-2 border-primary/20 shadow-none">
                     <DialogHeader className="p-4 border-b bg-muted/30">
                         <DialogTitle className="flex items-center gap-2">
                             <FileText className="h-5 w-5 text-primary" />
@@ -183,7 +183,7 @@ export function PendingApplicationsClientView({ initialSubmissions }: PendingApp
                                 <img
                                     src={previewFile.url}
                                     alt={previewFile.name}
-                                    className="max-w-full max-h-[75vh] object-contain rounded shadow-lg border-4 border-white"
+                                    className="max-w-full max-h-[75vh] object-contain rounded shadow-none border-4 border-white"
                                 />
                             </div>
                         ) : previewFile?.type === 'application/pdf' ? (

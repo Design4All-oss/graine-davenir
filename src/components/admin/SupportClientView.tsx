@@ -227,7 +227,7 @@ export function SupportClientView({ initialTickets }: { initialTickets: SupportT
                                                             <MessageSquare className="h-4 w-4" />
                                                         </PremiumButton>
                                                     </DialogTrigger>
-                                                    <DialogContent className="max-w-2xl bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden rounded-xl">
+                                                    <DialogContent className="max-w-2xl bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 shadow-none overflow-hidden rounded-xl">
                                                         <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">
                                                             <DialogTitle className="text-xl font-bold flex items-center gap-2 text-primary">
                                                                 <MessageSquare className="h-5 w-5" /> Détails du Ticket
@@ -273,7 +273,7 @@ export function SupportClientView({ initialTickets }: { initialTickets: SupportT
                                                                     <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                                                                         Objet : <span className="text-primary">{selectedTicket.subject}</span>
                                                                     </h4>
-                                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-wrap shadow-inner">
+                                                                    <div className="bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
                                                                         {selectedTicket.message}
                                                                     </div>
                                                                 </div>
@@ -308,7 +308,7 @@ export function SupportClientView({ initialTickets }: { initialTickets: SupportT
                                                                             <PremiumButton
                                                                                 onClick={handleUpdateTicket}
                                                                                 disabled={isUpdating}
-                                                                                className="flex-1 shadow-lg shadow-primary/20"
+                                                                                className="flex-1 shadow-none"
                                                                             >
                                                                                 {isUpdating ? "Action en cours..." : "Enregistrer les modifications"}
                                                                             </PremiumButton>

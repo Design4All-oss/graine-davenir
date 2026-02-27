@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Users, FileText, Activity, Download, UserX } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { getAuditLogs } from '@/app/actions/audit-actions';
 import {
     Table,
     TableBody,
@@ -41,7 +43,13 @@ export interface DashboardStats {
     pendingSubmissions: number;
     approvedSubmissions: number;
     rejectedSubmissions: number;
-    underReviewSubmissions: number;
+    // Contributions
+    totalContributions: number;
+    pendingContributions: number;
+    validatedContributions: number;
+    contributionsRevenue: number;
+    membersRevenue: number;
+    // Global
     totalRevenue: number;
     recentSubmissions: number;
     membershipStats: Record<string, number>;
@@ -66,30 +74,60 @@ export interface ActivityLog {
     admin: {
         name: string;
         email: string;
+        avatarUrl?: string;
     };
     action: string;
     details: string;
     date: string;
-    member_name: string;
-    status: string;
 }
 
 interface DashboardClientViewProps {
     stats: DashboardStats;
     recentApplications: Submission[];
     recentActivities: ActivityLog[];
+    initialActivityTotal: number;
     validatedMembers: Submission[];
 }
 
 export function DashboardClientView({
     stats,
     recentApplications,
-    recentActivities,
+    recentActivities: initialActivities,
+    initialActivityTotal,
     validatedMembers
 }: DashboardClientViewProps) {
     const [selectedMember, setSelectedMember] = useState<Submission | null>(validatedMembers.length > 0 ? validatedMembers[0] : null);
+    const [activities, setActivities] = useState<ActivityLog[]>(initialActivities);
+    const [totalActivities, setTotalActivities] = useState(initialActivityTotal);
+    const [currentActivityPage, setCurrentActivityPage] = useState(1);
+    const [isLoadingActivities, setIsLoadingActivities] = useState(false);
+
     const { toast } = useToast();
     const badgeRef = useRef<HTMLDivElement>(null);
+
+    const pageSize = 10;
+    const totalPages = Math.ceil(totalActivities / pageSize);
+
+    const handlePageChange = async (newPage: number) => {
+        if (newPage < 1 || newPage > totalPages || isLoadingActivities) return;
+
+        setIsLoadingActivities(true);
+        try {
+            const { logs, total } = await getAuditLogs(newPage, pageSize);
+            setActivities(logs as any);
+            setTotalActivities(total);
+            setCurrentActivityPage(newPage);
+        } catch (error) {
+            console.error("Failed to fetch logs:", error);
+            toast({
+                title: "Erreur",
+                description: "Impossible de charger les logs d'activité",
+                variant: "destructive",
+            });
+        } finally {
+            setIsLoadingActivities(false);
+        }
+    };
 
     // Update selected member if list changes and nothing selected
     useEffect(() => {
@@ -223,45 +261,46 @@ export function DashboardClientView({
                 <h1 className="text-xl md:text-3xl font-bold tracking-tight text-[#020659] font-headline">Tableau de Bord</h1>
                 <p className="text-sm text-muted-foreground">Voici un aperçu de votre organisation.</p>
             </motion.div>
-            <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-4 mt-4">
+            <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-4 mt-8">
                 <StatsCard
-                    title="Membres Totaux"
-                    value={stats.totalSubmissions}
-                    subtext={`+${stats.recentSubmissions} ce mois`}
+                    title="Membres"
+                    value={stats.approvedSubmissions}
+                    subtext={`${stats.totalSubmissions} inscriptions`}
                     icon={Users}
                     variant="blue"
                     delay={0.1}
                 />
                 <StatsCard
-                    title="En Attente"
-                    value={stats.pendingSubmissions}
-                    subtext="Nécessite examen"
+                    title="Contributions"
+                    value={stats.validatedContributions}
+                    subtext={`${stats.totalContributions} dons reçus`}
                     icon={FileText}
-                    variant="orange"
+                    variant="green"
                     delay={0.2}
                 />
                 <StatsCard
-                    title="Membres Approuvés"
-                    value={stats.approvedSubmissions}
-                    subtext="Inscrits officiellement"
+                    title="Total Collecté"
+                    value={`${stats.totalRevenue.toLocaleString()} FCFA`}
+                    subtext="Revenu global validé"
                     icon={Activity}
-                    variant="green"
+                    variant="orange"
                     delay={0.3}
                 />
                 <StatsCard
-                    title="Membres Rejetés"
-                    value={stats.rejectedSubmissions}
-                    subtext="Dossiers refusés"
+                    title="En Attente"
+                    value={stats.pendingSubmissions + stats.pendingContributions}
+                    subtext="Demandes à valider"
                     icon={UserX}
                     variant="red"
                     delay={0.4}
                 />
             </div>
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7 mt-6">
+
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7 mt-8">
                 <motion.div variants={item} className="col-span-full lg:col-span-4">
-                    <Card className="h-full glass hover-lift">
+                    <Card className="h-full glass border-none shadow-none">
                         <Tabs defaultValue="applications">
-                            <CardHeader>
+                            <CardHeader className="pb-4">
                                 <TabsList className="grid w-full grid-cols-2">
                                     <TabsTrigger value="applications" className="text-[#020659]">Candidatures Récentes</TabsTrigger>
                                     <TabsTrigger value="activity" className="text-[#020659]">Activité Récente</TabsTrigger>
@@ -299,20 +338,63 @@ export function DashboardClientView({
                                 </CardContent>
                             </TabsContent>
                             <TabsContent value="activity">
-                                <CardContent className="space-y-4">
-                                    {recentActivities.map((activity, index) => (
-                                        <div className="flex items-start gap-4" key={index}>
-                                            <Avatar className="h-9 w-9">
-                                                <AvatarFallback>{activity.admin.name.charAt(0)}</AvatarFallback>
-                                            </Avatar>
-                                            <div className="space-y-1">
-                                                <p className="text-sm">
-                                                    <span className="font-medium">{activity.admin.name}</span> {activity.details}
-                                                </p>
-                                                <time className="text-xs text-muted-foreground">{formatRelativeTime(activity.date)}</time>
+                                <CardContent className="space-y-4 pt-4">
+                                    <div className={isLoadingActivities ? "opacity-50 pointer-events-none transition-opacity" : "transition-opacity"}>
+                                        {activities.length > 0 ? (
+                                            activities.map((activity, index) => (
+                                                <div className="flex items-start gap-4 p-2 rounded-xl hover:bg-muted/30 transition-colors" key={index}>
+                                                    <FastAvatar
+                                                        name={activity.admin.name}
+                                                        photo_path={activity.admin.avatarUrl}
+                                                    />
+                                                    <div className="space-y-1">
+                                                        <p className="text-sm">
+                                                            <span className="font-bold text-[#020659]">{activity.admin.name}</span>
+                                                            <span className="mx-1 text-muted-foreground">•</span>
+                                                            <span className="font-semibold text-primary">{activity.action}</span>
+                                                        </p>
+                                                        <p className="text-sm text-slate-600 dark:text-slate-400">
+                                                            {activity.details}
+                                                        </p>
+                                                        <time className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground/60">{formatRelativeTime(activity.date)}</time>
+                                                    </div>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <div className="py-8 text-center text-muted-foreground flex flex-col items-center gap-2">
+                                                <Activity className="h-8 w-8 opacity-20" />
+                                                <span>Aucune activité récente</span>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {totalPages > 1 && (
+                                        <div className="flex items-center justify-between pt-4 border-t border-slate-100 mt-2">
+                                            <p className="text-xs text-muted-foreground font-medium">
+                                                Page {currentActivityPage} sur {totalPages}
+                                            </p>
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="h-8 w-8 rounded-full border-slate-200"
+                                                    disabled={currentActivityPage === 1 || isLoadingActivities}
+                                                    onClick={() => handlePageChange(currentActivityPage - 1)}
+                                                >
+                                                    <ChevronLeft className="h-4 w-4" />
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="h-8 w-8 rounded-full border-slate-200"
+                                                    disabled={currentActivityPage === totalPages || isLoadingActivities}
+                                                    onClick={() => handlePageChange(currentActivityPage + 1)}
+                                                >
+                                                    <ChevronRight className="h-4 w-4" />
+                                                </Button>
                                             </div>
                                         </div>
-                                    ))}
+                                    )}
                                 </CardContent>
                             </TabsContent>
                         </Tabs>
@@ -320,7 +402,7 @@ export function DashboardClientView({
                 </motion.div>
 
                 <motion.div variants={item} className="col-span-full lg:col-span-3">
-                    <Card className="h-full glass hover-lift">
+                    <Card className="h-full glass border-none shadow-none">
                         <CardHeader className="text-center pt-6 pb-2">
                             <div className="flex items-center justify-center gap-2">
                                 <Download
@@ -344,7 +426,7 @@ export function DashboardClientView({
                             {selectedMember && (
                                 <div
                                     ref={badgeRef}
-                                    className="member-badge-container w-full max-w-[280px] h-[400px] bg-card rounded-2xl shadow-lg flex flex-col p-6 relative overflow-hidden transition-all duration-300 mx-auto border shrink-0"
+                                    className="member-badge-container w-full max-w-[280px] h-[400px] bg-card rounded-2xl flex flex-col p-6 relative overflow-hidden transition-all duration-300 mx-auto border shrink-0"
                                 >
                                     <div
                                         className="absolute inset-0 bg-cover bg-center opacity-25 pointer-events-none"

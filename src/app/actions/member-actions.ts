@@ -42,14 +42,10 @@ export async function submitMemberRegistration(formData: FormData) {
     const data = validatedFields.data;
 
     try {
-        // 2. Upload Files to Storage
+        // 2. Upload Files to Storage (Parallelized)
         const professionalPhoto = formData.get("professionalPhoto") as File;
         const paymentProofFile = formData.get("paymentProofFile") as File;
         const idDocument = formData.get("idDocument") as File;
-
-        let professionalPhotoUrl = null;
-        let paymentProofUrl = null;
-        let idDocumentUrl = null;
 
         const timestamp = Date.now();
 
@@ -57,46 +53,63 @@ export async function submitMemberRegistration(formData: FormData) {
             return filename
                 .normalize("NFD")
                 .replace(/[\u0300-\u036f]/g, "") // Supprime les accents
-                .replace(/[^a-zA-Z0-9.-]/g, "_") // Remplace tout sauf lettres, chiffres, points et tirets par _
-                .replace(/_{2,}/g, "_"); // Évite les doubles underscores
+                .replace(/[^a-zA-Z0-9.-]/g, "_")
+                .replace(/_{2,}/g, "_");
         };
 
         const safeLastName = sanitizeFilename(data.lastName);
         const safeFirstName = sanitizeFilename(data.firstName);
         const userFolder = `${safeLastName}_${safeFirstName}_${timestamp}`;
 
+        const uploadPromises = [];
+
         // a. Professional Photo
         if (professionalPhoto && professionalPhoto.size > 0) {
             const safePhotoName = sanitizeFilename(professionalPhoto.name);
-            const { data: photoData, error: photoError } = await supabase.storage
-                .from("members_documents")
-                .upload(`${userFolder}/photo_${safePhotoName}`, professionalPhoto);
-
-            if (photoError) throw photoError;
-            professionalPhotoUrl = photoData.path;
+            uploadPromises.push(
+                supabase.storage
+                    .from("members_documents")
+                    .upload(`${userFolder}/photo_${safePhotoName}`, professionalPhoto)
+                    .then(({ data, error }) => {
+                        if (error) throw error;
+                        return { type: 'photo', path: data.path };
+                    })
+            );
         }
 
         // b. ID Document
         if (idDocument && idDocument.size > 0) {
             const safeIdName = sanitizeFilename(idDocument.name);
-            const { data: idData, error: idError } = await supabase.storage
-                .from("members_documents")
-                .upload(`${userFolder}/id_${safeIdName}`, idDocument);
-
-            if (idError) throw idError;
-            idDocumentUrl = idData.path;
+            uploadPromises.push(
+                supabase.storage
+                    .from("members_documents")
+                    .upload(`${userFolder}/id_${safeIdName}`, idDocument)
+                    .then(({ data, error }) => {
+                        if (error) throw error;
+                        return { type: 'id', path: data.path };
+                    })
+            );
         }
 
-        // c. Payment Proof (if file option chosen)
+        // c. Payment Proof
         if (data.paymentProofType === "file" && paymentProofFile && paymentProofFile.size > 0) {
             const safeProofName = sanitizeFilename(paymentProofFile.name);
-            const { data: proofData, error: proofError } = await supabase.storage
-                .from("members_documents")
-                .upload(`${userFolder}/proof_${safeProofName}`, paymentProofFile);
-
-            if (proofError) throw proofError;
-            paymentProofUrl = proofData.path;
+            uploadPromises.push(
+                supabase.storage
+                    .from("members_documents")
+                    .upload(`${userFolder}/proof_${safeProofName}`, paymentProofFile)
+                    .then(({ data, error }) => {
+                        if (error) throw error;
+                        return { type: 'proof', path: data.path };
+                    })
+            );
         }
+
+        const uploadResults = await Promise.all(uploadPromises);
+
+        let professionalPhotoUrl = uploadResults.find(r => r.type === 'photo')?.path || null;
+        let idDocumentUrl = uploadResults.find(r => r.type === 'id')?.path || null;
+        let paymentProofUrl = uploadResults.find(r => r.type === 'proof')?.path || null;
 
         // 3. Insert into Database
         const { error: dbError } = await supabase.from("members").insert({
@@ -121,38 +134,31 @@ export async function submitMemberRegistration(formData: FormData) {
             professional_photo_url: professionalPhotoUrl,
             id_document_url: idDocumentUrl,
             payment_proof_file_url: paymentProofUrl,
-            status: "pending", // Always starts as pending
+            status: "pending",
         });
 
         if (dbError) throw dbError;
 
         console.log(`[MemberRegistration] Success for ${data.email}. Status: pending.`);
 
-        revalidatePath("/admin/adherents");
-        revalidatePath("/admin/dashboard");
-        revalidatePath("/admin/demandes-en-attente");
-
-        // 4. Trigger Notifications for Admins (Use Service Role to bypass RLS)
+        // 4. Trigger Notifications and Revalidate in parallel (Non-blocking as much as possible)
         try {
-            // Import dynamically to avoid client-side bundling issues if this file is shared (though it's "use server")
             const { createClient: createAdminClient } = await import('@supabase/supabase-js');
-
             const adminSupabase = createAdminClient(
                 process.env.NEXT_PUBLIC_SUPABASE_URL!,
                 process.env.SUPABASE_SERVICE_ROLE_KEY!,
-                {
-                    auth: {
-                        autoRefreshToken: false,
-                        persistSession: false
-                    }
-                }
+                { auth: { autoRefreshToken: false, persistSession: false } }
             );
 
-            const { data: admins } = await adminSupabase
-                .from("profiles")
-                .select("id")
-                .in("role", ["super_admin", "admin", "moderator", "secretary"])
-                .eq("system_notifications", true);
+            // Fetch and Insert in parallel-ish
+            const adminFetch = adminSupabase.from("profiles").select("id").in("role", ["super_admin", "admin", "moderator", "secretary"]).eq("system_notifications", true);
+            const revalidations = [
+                revalidatePath("/admin/adherents"),
+                revalidatePath("/admin/dashboard"),
+                revalidatePath("/admin/demandes-en-attente")
+            ];
+
+            const [{ data: admins }] = await Promise.all([adminFetch, ...revalidations]);
 
             if (admins && admins.length > 0) {
                 const notifications = admins.map(admin => ({
@@ -163,20 +169,13 @@ export async function submitMemberRegistration(formData: FormData) {
                     priority: "medium",
                     link_url: "/admin/demandes-en-attente",
                     is_read: false,
-                    created_at: new Date().toISOString() // Ensure timestamp is present
+                    created_at: new Date().toISOString()
                 }));
 
-                const { error: notifError } = await adminSupabase
-                    .from("notifications")
-                    .insert(notifications);
-
-                if (notifError) {
-                    console.error("Error inserting notifications:", notifError);
-                }
+                await adminSupabase.from("notifications").insert(notifications);
             }
         } catch (notifError) {
             console.error("Failed to trigger notifications:", notifError);
-            // Don't fail the registration if notification fails
         }
 
         return { success: true };

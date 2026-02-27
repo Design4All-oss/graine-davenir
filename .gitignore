@@ -62,3 +62,8 @@ temp/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Supabase SQL scripts (sensibles - ne pas versionner)
+src/script_supabase_run.sql
+src/supabase_schema_audit_logs.sql
+src/supabase_schema_contributions.sql

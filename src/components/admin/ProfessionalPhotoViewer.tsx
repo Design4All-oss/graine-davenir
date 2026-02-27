@@ -224,7 +224,7 @@ export function ProfessionalPhotoViewer({
                 <img
                   src={previewUrl || ''}
                   alt={`Photo professionnelle de ${firstName} ${lastName}`}
-                  className="w-64 h-64 md:w-80 md:h-80 object-cover rounded-full border-4 border-white shadow-2xl"
+                  className="w-64 h-64 md:w-80 md:h-80 object-cover rounded-full border-4 border-white shadow-none"
                   onError={() => {
                     toast({
                       title: "Erreur",

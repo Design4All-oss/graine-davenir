@@ -34,13 +34,12 @@ export function StatsCard({
         <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            whileHover={{ scale: 1.05, y: -5, boxShadow: "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)" }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ y: -5 }}
+            whileTap={{ scale: 0.98 }}
             transition={{ type: "spring", stiffness: 300, damping: 20 }}
             className={cn(
-                "relative overflow-hidden rounded-2xl p-6 text-white shadow-lg",
+                "relative overflow-hidden rounded-2xl p-6 text-white border border-white/10",
                 variants[variant],
-                "hover:shadow-xl transition-shadow duration-300",
                 className
             )}
         >

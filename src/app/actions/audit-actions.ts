@@ -1,12 +1,33 @@
 "use server";
 
-import { createClient } from "@/utils/supabase/server";
-import { createAdminClient } from "@/utils/supabase/admin";
+export async function cleanupAuditLogs() {
+    const { createAdminClient } = await import("@/utils/supabase/admin");
+    try {
+        const supabase = await createAdminClient();
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-export async function getAuditLogs() {
+        const { error } = await supabase
+            .from("audit_logs")
+            .delete()
+            .lt("created_at", sevenDaysAgo.toISOString());
+
+        if (error) {
+            console.error("[cleanupAuditLogs] Error:", error.message);
+        }
+    } catch (err: any) {
+        console.error("[cleanupAuditLogs] Exception:", err.message);
+    }
+}
+
+export async function getAuditLogs(page: number = 1, pageSize: number = 10) {
+    const { createAdminClient } = await import("@/utils/supabase/admin");
     const supabase = await createAdminClient();
 
-    const { data, error } = await supabase
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    const { data, error, count } = await supabase
         .from("audit_logs")
         .select(`
             id,
@@ -20,12 +41,13 @@ export async function getAuditLogs() {
                 full_name,
                 profile_photo_url
             )
-        `)
-        .order("created_at", { ascending: false });
+        `, { count: 'exact' })
+        .order("created_at", { ascending: false })
+        .range(from, to);
 
     if (error) {
         console.error("[getAuditLogs] Error:", error.message);
-        return [];
+        return { logs: [], total: 0 };
     }
 
     // Sign URLs for avatars stored in private bucket
@@ -50,7 +72,7 @@ export async function getAuditLogs() {
     }
 
     // Transform for the UI
-    return (data || []).map(log => {
+    const logs = (data || []).map(log => {
         const profile = Array.isArray(log.profiles) ? log.profiles[0] : log.profiles;
         let avatarUrl = (profile as any)?.profile_photo_url;
 
@@ -70,9 +92,16 @@ export async function getAuditLogs() {
             }
         };
     });
+
+    return {
+        logs,
+        total: count || 0
+    };
 }
 
 export async function logAuditAction(action: string, details: any, resourceId?: string) {
+    const { createAdminClient } = await import("@/utils/supabase/admin");
+    const { createClient } = await import("@/utils/supabase/server");
     try {
         // Use admin client to bypass RLS for system actions
         const supabase = await createAdminClient();

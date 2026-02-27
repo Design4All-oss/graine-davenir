@@ -92,10 +92,23 @@ export function AdhesionForm() {
     const socialNetwork = form.watch("socialNetwork");
     const paymentProofType = form.watch("paymentProofType");
 
+    const [compressionProgress, setCompressionProgress] = useState<string | null>(null);
+
     const processForm = async (values: MemberFormValues) => {
         setIsSubmitting(true);
+        setCompressionProgress("Optimisation des documents...");
+
         try {
             const formData = new FormData();
+
+            // Dynamic import to keep initial bundle small
+            const imageCompression = (await import('browser-image-compression')).default;
+
+            const compressionOptions = {
+                maxSizeMB: 1,
+                maxWidthOrHeight: 1920,
+                useWebWorker: true
+            };
 
             // Add all form fields to FormData
             formData.append('lastName', values.lastName);
@@ -118,17 +131,37 @@ export function AdhesionForm() {
             formData.append('paymentReference', values.paymentReference || '');
             formData.append('declaration', values.declaration.toString());
 
-            // Add files from the FileList
+            // Compress and add files
             if (values.professionalPhoto && values.professionalPhoto[0]) {
-                formData.append('professionalPhoto', values.professionalPhoto[0]);
-            }
-            if (values.paymentProofFile && values.paymentProofFile[0]) {
-                formData.append('paymentProofFile', values.paymentProofFile[0]);
-            }
-            if (values.idDocument && values.idDocument[0]) {
-                formData.append('idDocument', values.idDocument[0]);
+                const photo = values.professionalPhoto[0];
+                setCompressionProgress("Optimisation de la photo...");
+                const compressedPhoto = await imageCompression(photo, compressionOptions);
+                formData.append('professionalPhoto', compressedPhoto, photo.name);
             }
 
+            if (values.idDocument && values.idDocument[0]) {
+                const idDoc = values.idDocument[0];
+                if (idDoc.type.startsWith('image/')) {
+                    setCompressionProgress("Optimisation de la pièce d'identité...");
+                    const compressedId = await imageCompression(idDoc, compressionOptions);
+                    formData.append('idDocument', compressedId, idDoc.name);
+                } else {
+                    formData.append('idDocument', idDoc);
+                }
+            }
+
+            if (values.paymentProofFile && values.paymentProofFile[0]) {
+                const proof = values.paymentProofFile[0];
+                if (proof.type.startsWith('image/')) {
+                    setCompressionProgress("Optimisation du reçu...");
+                    const compressedProof = await imageCompression(proof, compressionOptions);
+                    formData.append('paymentProofFile', compressedProof, proof.name);
+                } else {
+                    formData.append('paymentProofFile', proof);
+                }
+            }
+
+            setCompressionProgress("Envoi final...");
             const result = await submitMemberRegistration(formData);
 
             if (result.error) {
@@ -152,6 +185,7 @@ export function AdhesionForm() {
             });
         } finally {
             setIsSubmitting(false);
+            setCompressionProgress(null);
         }
     };
 
@@ -777,7 +811,7 @@ export function AdhesionForm() {
                                         {isSubmitting ? (
                                             <>
                                                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                Envoi en cours...
+                                                {compressionProgress || "Envoi en cours..."}
                                             </>
                                         ) : (
                                             <>

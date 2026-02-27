@@ -165,6 +165,7 @@ export async function updateMemberStatus(id: string, status: string) {
         }
     }
 
+    revalidatePath("/admin");
     revalidatePath("/admin/historique");
     revalidatePath("/admin/adherents");
     revalidatePath("/admin/demandes-en-attente");
@@ -197,6 +198,7 @@ export async function updateMember(id: string, updates: {
 
     await logAuditAction('Modification', `Informations de ${name} modifiées`, id);
 
+    revalidatePath("/admin");
     revalidatePath("/admin/historique");
     revalidatePath("/admin/adherents");
 
@@ -219,6 +221,7 @@ export async function deleteMember(id: string) {
 
     await logAuditAction('Suppression', `Membre supprimé : ${name}`, id);
 
+    revalidatePath("/admin");
     revalidatePath("/admin/historique");
     revalidatePath("/admin/adherents");
 

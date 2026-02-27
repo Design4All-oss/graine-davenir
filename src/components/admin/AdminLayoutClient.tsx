@@ -13,6 +13,7 @@ import {
     History,
     LifeBuoy,
     Menu,
+    CreditCard,
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname, useRouter } from 'next/navigation'
@@ -98,7 +99,7 @@ export function AdminLayoutClient({ children, user, pendingCount, assistanceCoun
         return cn(
             "flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all duration-200 group relative overflow-hidden",
             pathname === path
-                ? "bg-white/20 text-white backdrop-blur-sm shadow-sm"
+                ? "bg-white/20 text-white backdrop-blur-sm"
                 : "text-white/70 hover:text-white hover:bg-white/10",
             isCollapsed && "justify-center px-2"
         );
@@ -108,6 +109,7 @@ export function AdminLayoutClient({ children, user, pendingCount, assistanceCoun
         { href: "/admin", icon: Home, label: "Tableau de bord" },
         { href: "/admin/adherents", icon: Users, label: "Adhérents" },
         { href: "/admin/demandes-en-attente", icon: FileCheck2, label: "Demandes", count: pendingCount },
+        { href: "/admin/contributions", icon: CreditCard, label: "Contributions" },
         { href: "/admin/statistiques", icon: BarChart, label: "Statistiques" },
         { href: "/admin/historique", icon: History, label: "Historique" },
         { href: "/admin/assistance", icon: LifeBuoy, label: "Assistance", count: assistanceCount },
@@ -151,7 +153,7 @@ export function AdminLayoutClient({ children, user, pendingCount, assistanceCoun
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <button className="flex flex-col items-center group">
-                                                <div className="rounded-full p-1 bg-background ring-4 ring-background shadow-xl transition-transform group-hover:scale-105">
+                                                <div className="rounded-full p-1 bg-background ring-4 ring-background transition-transform group-hover:scale-105">
                                                     <Avatar className={cn("border-2 border-[#020659]", isCollapsed ? "h-12 w-12" : "h-20 w-20 transition-all duration-300")}>
                                                         <AvatarImage src={currentUser.avatarUrl} className="object-cover" />
                                                         <AvatarFallback className="bg-[#020659] text-white">
@@ -176,7 +178,7 @@ export function AdminLayoutClient({ children, user, pendingCount, assistanceCoun
                                     </DropdownMenu>
                                 ) : (
                                     /* Static placeholder during hydration to prevent ID mismatch */
-                                    <div className="rounded-full p-1 bg-background ring-4 ring-background shadow-xl">
+                                    <div className="rounded-full p-1 bg-background ring-4 ring-background">
                                         <Avatar className={cn("border-2 border-[#020659]", isCollapsed ? "h-12 w-12" : "h-20 w-20")}>
                                             <AvatarFallback className="bg-[#020659] text-white">
                                                 {currentUser.name.charAt(0)}
@@ -227,7 +229,7 @@ export function AdminLayoutClient({ children, user, pendingCount, assistanceCoun
                             {/* Bottom Logo */}
                             <div className={cn("mt-auto pl-6 pr-0 pt-6 pb-4 flex items-center transition-all duration-300", isCollapsed ? "justify-center pr-2" : "justify-start")}>
                                 <div className={cn(
-                                    "flex items-center bg-white shadow-lg shadow-black/10 transition-all duration-300 overflow-hidden",
+                                    "flex items-center bg-white transition-all duration-300 overflow-hidden",
                                     isCollapsed
                                         ? "p-2 rounded-xl justify-center w-12 h-12" // Collapsed: simple square/circle
                                         : "py-3 pl-4 pr-6 rounded-l-full rounded-r-none w-full gap-3 translate-x-0" // Expanded: Tab effect

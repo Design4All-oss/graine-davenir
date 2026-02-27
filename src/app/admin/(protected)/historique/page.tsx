@@ -14,7 +14,7 @@ export default async function HistoryPage() {
     return redirect("/login/admin");
   }
 
-  const logs = await getAuditLogs();
+  const { logs } = await getAuditLogs(1, 100); // Fetch up to 100 for full history view
 
   return (
     <div className="space-y-6">

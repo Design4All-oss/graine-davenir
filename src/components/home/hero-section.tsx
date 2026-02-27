@@ -18,7 +18,7 @@ export function HeroSection() {
                     </div>
                     <div className="flex flex-row items-center justify-center gap-4">
                         <Button asChild size="default" className="rounded-full sm:size-lg">
-                            <Link href="#adhesion-form">Devenir Membre</Link>
+                            <Link href="#form">Devenir Membre</Link>
                         </Button>
                         <div className="flex items-center justify-center gap-2 sm:gap-3">
                             <div className="flex -space-x-2 overflow-hidden">
